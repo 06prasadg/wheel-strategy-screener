@@ -522,8 +522,18 @@ def test_insufficient_liquidity_fails():
 
 
 def test_excessive_drawdown_fails():
-    closes = [100.0] * 100 + [30.0] * 200  # -70% drawdown
-    volumes = [20_000_000] * 300
+    import math
+    # Gradual decline with enough day-to-day oscillation to keep annualized HV
+    # inside the 0.20-0.60 band (so the volatility check doesn't fire first),
+    # while still producing a >50% peak-to-trough drawdown. Deterministic
+    # (sin-based) noise, not random, so the test is reproducible.
+    noise = [math.sin(i * 1.7) for i in range(150)]
+    closes = [100.0] * 30
+    for i in range(150):
+        step = -0.012 + 0.025 * noise[i]
+        closes.append(closes[-1] * (1 + step))
+    closes += [closes[-1]] * (300 - len(closes))
+    volumes = [20_000_000] * len(closes)
     passed, reason, _ = screen_stock("X", closes, volumes)
     assert not passed
     assert reason == "excessive_drawdown"
@@ -538,10 +548,12 @@ def test_low_volatility_fails_volatility_band():
 
 def test_reasonable_stock_passes():
     import math
-    # Gentle random-ish walk with moderate daily moves, price in range, ample volume.
+    # Gentle oscillating walk with moderate daily moves, price in range, ample
+    # volume. Amplitude 0.028 keeps annualized HV around ~0.32, inside the
+    # 0.20-0.60 band (0.015 was tried and undershoots to ~0.17 - too low).
     closes = [100.0]
     for i in range(300):
-        closes.append(closes[-1] * (1 + 0.015 * math.sin(i / 3.0) + 0.002))
+        closes.append(closes[-1] * (1 + 0.028 * math.sin(i / 3.0) + 0.002))
     volumes = [20_000_000] * len(closes)
     passed, reason, metrics = screen_stock("X", closes, volumes)
     assert passed
