@@ -773,6 +773,7 @@ resumes selling puts. Premiums and strikes are estimated with Black-Scholes
 using trailing historical volatility — see black_scholes.py docstring for the
 approximations involved.
 """
+import math
 import statistics
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -850,14 +851,14 @@ def _compute_trailing_hv(closes, idx, window=HV_WINDOW_DAYS):
         return None
     window_closes = closes[idx - window: idx + 1]
     log_returns = [
-        __import__("math").log(window_closes[i] / window_closes[i - 1])
+        math.log(window_closes[i] / window_closes[i - 1])
         for i in range(1, len(window_closes))
         if window_closes[i - 1] > 0 and window_closes[i] > 0
     ]
     if len(log_returns) < 2:
         return None
     daily_vol = statistics.stdev(log_returns)
-    return daily_vol * (252 ** 0.5)
+    return daily_vol * math.sqrt(252)
 
 
 def _find_expiry_index(dates, start_idx, dte_days):
