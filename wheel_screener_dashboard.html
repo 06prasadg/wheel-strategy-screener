@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Wheel Strategy Screener</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; margin: 24px; background: #0d1117; color: #e6edf3; }
+  h1 { font-size: 20px; }
+  #banner { padding: 8px 12px; border-radius: 6px; margin-bottom: 16px; display: none; }
+  #banner.stale { display: block; background: #7d4e00; color: #fff; }
+  .controls { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .controls input, .controls select { padding: 4px 8px; background: #161b22; color: #e6edf3; border: 1px solid #30363d; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid #30363d; padding: 6px 8px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { cursor: pointer; background: #161b22; position: sticky; top: 0; user-select: none; }
+  th.sorted::after { content: " \25BC"; }
+  th.sorted-asc::after { content: " \25B2"; }
+  tr.failed { opacity: 0.5; }
+  tr.failed td.ticker::after { content: " (excluded)"; font-size: 10px; color: #f85149; }
+</style>
+</head>
+<body>
+<h1>Wheel Strategy Screener</h1>
+<div id="banner"></div>
+<div class="controls">
+  <label>Sector: <select id="sectorFilter"><option value="">All</option></select></label>
+  <label>Min price: <input id="minPrice" type="number" style="width:70px"></label>
+  <label>Max price: <input id="maxPrice" type="number" style="width:70px"></label>
+  <label><input id="showExcluded" type="checkbox"> Show excluded</label>
+</div>
+<table id="resultsTable">
+  <thead>
+    <tr>
+      <th data-key="ticker">Ticker</th>
+      <th data-key="sector">Sector</th>
+      <th data-key="price">Price</th>
+      <th data-key="hv_annualized">HV%</th>
+      <th data-key="monthly_return">Monthly Return%</th>
+      <th data-key="monthly_win">Monthly Win%</th>
+      <th data-key="monthly_maxdd">Monthly MaxDD%</th>
+      <th data-key="weekly_return">Weekly Return%</th>
+      <th data-key="weekly_win">Weekly Win%</th>
+      <th data-key="weekly_maxdd">Weekly MaxDD%</th>
+      <th data-key="validation">Est vs Actual</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<script>
+let rawResults = [];
+let sortKey = null;
+let sortAsc = false;
+
+function flatten(entry) {
+  const monthly = (entry.profiles && entry.profiles.monthly) || {};
+  const weekly = (entry.profiles && entry.profiles.weekly) || {};
+  return {
+    ticker: entry.ticker,
+    sector: entry.sector || "",
+    price: entry.price,
+    hv_annualized: entry.hv_annualized != null ? entry.hv_annualized * 100 : null,
+    monthly_return: monthly.annualized_return_pct,
+    monthly_win: monthly.win_rate_pct,
+    monthly_maxdd: monthly.max_drawdown_pct,
+    weekly_return: weekly.annualized_return_pct,
+    weekly_win: weekly.win_rate_pct,
+    weekly_maxdd: weekly.max_drawdown_pct,
+    validation: entry.validation ? entry.validation.actual_premium : null,
+    screen_passed: entry.screen_passed,
+  };
+}
+
+function fmt(v) {
+  if (v === null || v === undefined) return "\u2014";
+  return typeof v === "number" ? v.toFixed(2) : v;
+}
+
+function render() {
+  const rows = flattenAndFilter();
+  const tbody = document.querySelector("#resultsTable tbody");
+  tbody.innerHTML = "";
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    if (!r.screen_passed) tr.className = "failed";
+    tr.innerHTML = `
+      <td class="ticker">${r.ticker}</td>
+      <td>${r.sector}</td>
+      <td>${fmt(r.price)}</td>
+      <td>${fmt(r.hv_annualized)}</td>
+      <td>${fmt(r.monthly_return)}</td>
+      <td>${fmt(r.monthly_win)}</td>
+      <td>${fmt(r.monthly_maxdd)}</td>
+      <td>${fmt(r.weekly_return)}</td>
+      <td>${fmt(r.weekly_win)}</td>
+      <td>${fmt(r.weekly_maxdd)}</td>
+      <td>${fmt(r.validation)}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function flattenAndFilter() {
+  const sector = document.getElementById("sectorFilter").value;
+  const minPrice = parseFloat(document.getElementById("minPrice").value) || -Infinity;
+  const maxPrice = parseFloat(document.getElementById("maxPrice").value) || Infinity;
+  const showExcluded = document.getElementById("showExcluded").checked;
+
+  let rows = rawResults.map(flatten).filter(r => {
+    if (!showExcluded && !r.screen_passed) return false;
+    if (sector && r.sector !== sector) return false;
+    if (r.price != null && (r.price < minPrice || r.price > maxPrice)) return false;
+    return true;
+  });
+
+  if (sortKey) {
+    rows.sort((a, b) => {
+      const av = a[sortKey], bv = b[sortKey];
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (av < bv) return sortAsc ? -1 : 1;
+      if (av > bv) return sortAsc ? 1 : -1;
+      return 0;
+    });
+  }
+  return rows;
+}
+
+function populateSectorFilter() {
+  const sectors = [...new Set(rawResults.map(r => r.sector).filter(Boolean))].sort();
+  const select = document.getElementById("sectorFilter");
+  for (const s of sectors) {
+    const opt = document.createElement("option");
+    opt.value = s;
+    opt.textContent = s;
+    select.appendChild(opt);
+  }
+}
+
+document.querySelectorAll("th[data-key]").forEach(th => {
+  th.addEventListener("click", () => {
+    const key = th.dataset.key;
+    if (sortKey === key) {
+      sortAsc = !sortAsc;
+    } else {
+      sortKey = key;
+      sortAsc = false;
+    }
+    document.querySelectorAll("th").forEach(h => h.classList.remove("sorted", "sorted-asc"));
+    th.classList.add(sortAsc ? "sorted-asc" : "sorted");
+    render();
+  });
+});
+
+["sectorFilter", "minPrice", "maxPrice", "showExcluded"].forEach(id => {
+  document.getElementById(id).addEventListener("input", render);
+});
+
+async function checkStaleness() {
+  try {
+    const res = await fetch("run_log.json");
+    if (!res.ok) return;
+    const log = await res.json();
+    if (!log.length) return;
+    const last = log[log.length - 1];
+    const ageDays = (Date.now() - new Date(last.timestamp).getTime()) / (1000 * 60 * 60 * 24);
+    const banner = document.getElementById("banner");
+    if (ageDays > 10) {
+      banner.textContent = `Warning: last run was ${ageDays.toFixed(1)} days ago (${last.timestamp}).`;
+      banner.classList.add("stale");
+    }
+  } catch (e) {
+    // run_log.json not present yet - nothing to warn about.
+  }
+}
+
+async function main() {
+  const res = await fetch("results.json");
+  if (!res.ok) {
+    document.body.innerHTML = "<h1>Wheel Strategy Screener</h1><p>No results yet — run screen_and_backtest.py</p>";
+    return;
+  }
+  rawResults = await res.json();
+  populateSectorFilter();
+  render();
+  checkStaleness();
+}
+
+main();
+</script>
+</body>
+</html>
