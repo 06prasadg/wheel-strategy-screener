@@ -4,53 +4,151 @@
 <meta charset="UTF-8">
 <title>Wheel Strategy Screener</title>
 <style>
-  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; margin: 24px; background: #0d1117; color: #e6edf3; }
-  h1 { font-size: 20px; }
-  #banner { padding: 8px 12px; border-radius: 6px; margin-bottom: 16px; display: none; }
-  #banner.stale { display: block; background: #7d4e00; color: #fff; }
-  .controls { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
-  .controls input, .controls select { padding: 4px 8px; background: #161b22; color: #e6edf3; border: 1px solid #30363d; }
+  :root {
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --border: #e5e5e7;
+    --border-soft: #f2f2f4;
+    --text: #1d1d1f;
+    --text-muted: #6e6e73;
+    --text-faint: #86868b;
+    --excluded-text: #c7c7cc;
+    --monthly-tint: #fbfdfc;
+    --weekly-tint: #fbfaff;
+    --monthly-accent: #0a7a37;
+    --weekly-accent: #6e42c1;
+    --pill-pos-hi-bg: #d8f3e0; --pill-pos-hi-text: #0a7a37;
+    --pill-pos-lo-bg: #e6f7ec; --pill-pos-lo-text: #2b9457;
+    --pill-neg-lo-bg: #fdece9; --pill-neg-lo-text: #c14a3f;
+    --pill-neg-hi-bg: #fbdedb; --pill-neg-hi-text: #b8291f;
+    --banner-bg: #fff3cd; --banner-text: #7a5b00;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --border-soft: #21262d;
+    --text: #e6edf3;
+    --text-muted: #9198a1;
+    --text-faint: #7d8590;
+    --excluded-text: #545d68;
+    --monthly-tint: #12201a;
+    --weekly-tint: #1a1526;
+    --monthly-accent: #3fb96a;
+    --weekly-accent: #b18cf0;
+    --pill-pos-hi-bg: #1a3d2a; --pill-pos-hi-text: #3fb96a;
+    --pill-pos-lo-bg: #142a1e; --pill-pos-lo-text: #2f8f52;
+    --pill-neg-lo-bg: #2e1a17; --pill-neg-lo-text: #e0796c;
+    --pill-neg-hi-bg: #3d1f1a; --pill-neg-hi-text: #e06456;
+    --banner-bg: #4a3300; --banner-text: #f0c04a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif;
+    margin: 0;
+    padding: 28px 32px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .top-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; }
+  .title-block h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 4px; color: var(--text); }
+  .title-block .meta { font-size: 13px; color: var(--text-faint); }
+  #banner { display: none; padding: 8px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
+  #banner.stale { display: block; background: var(--banner-bg); color: var(--banner-text); }
+
+  .theme-toggle { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px; flex-shrink: 0; }
+  .theme-toggle button { border: none; background: transparent; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text-faint); cursor: pointer; font-family: inherit; }
+  .theme-toggle button.active { background: var(--text); color: var(--bg); }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+  .ctrl { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 7px 14px; font-size: 13px; color: var(--text); display: flex; align-items: center; gap: 6px; }
+  .ctrl select, .ctrl input[type=number] { border: none; font-size: 13px; color: var(--text); background: transparent; outline: none; width: 64px; font-family: inherit; }
+  .ctrl.checkbox { cursor: pointer; }
+  .ctrl input[type=checkbox] { accent-color: var(--text); }
+
+  .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { border: 1px solid #30363d; padding: 6px 8px; text-align: right; }
+  th, td { padding: 9px 10px; text-align: right; }
   th:first-child, td:first-child { text-align: left; }
-  th { cursor: pointer; background: #161b22; position: sticky; top: 0; user-select: none; }
+  td { border-bottom: 1px solid var(--border-soft); color: var(--text); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--border-soft); }
+
+  thead th { cursor: pointer; background: var(--surface); position: sticky; user-select: none; color: var(--text-muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+  tr.group-row th { top: 0; border-bottom: none; padding-bottom: 4px; font-size: 10.5px; }
+  tr.group-row th.grp { text-align: center; font-weight: 700; letter-spacing: 0.04em; }
+  tr.group-row th.monthly-grp { color: var(--monthly-accent); }
+  tr.group-row th.weekly-grp { color: var(--weekly-accent); }
+  tr.subhead th { top: 27px; border-bottom: 1px solid var(--border); }
+
   th.sorted::after { content: " \25BC"; }
   th.sorted-asc::after { content: " \25B2"; }
-  tr.failed { opacity: 0.5; }
+
+  td.monthly-col { background: var(--monthly-tint); }
+  td.weekly-col { background: var(--weekly-tint); }
+
+  .ticker { font-weight: 600; }
+  .sec { color: var(--text-faint); font-size: 12px; }
+  tr.failed td { color: var(--excluded-text); }
+  tr.failed .ticker { color: var(--excluded-text); }
+  .excl-reason { font-size: 11px; font-weight: 400; }
+
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+  .pill-pos-hi { background: var(--pill-pos-hi-bg); color: var(--pill-pos-hi-text); }
+  .pill-pos-lo { background: var(--pill-pos-lo-bg); color: var(--pill-pos-lo-text); }
+  .pill-neg-lo { background: var(--pill-neg-lo-bg); color: var(--pill-neg-lo-text); }
+  .pill-neg-hi { background: var(--pill-neg-hi-bg); color: var(--pill-neg-hi-text); }
 </style>
 </head>
 <body>
-<h1>Wheel Strategy Screener</h1>
+<div class="top-row">
+  <div class="title-block">
+    <h1>Wheel Strategy Screener</h1>
+    <div class="meta" id="metaLine"></div>
+  </div>
+  <div class="theme-toggle" id="themeToggle">
+    <button data-theme-choice="light">Light</button>
+    <button data-theme-choice="dark">Dark</button>
+  </div>
+</div>
 <div id="banner"></div>
 <div class="controls">
-  <label>Sector: <select id="sectorFilter"><option value="">All</option></select></label>
-  <label>Min price: <input id="minPrice" type="number" style="width:70px"></label>
-  <label>Max price: <input id="maxPrice" type="number" style="width:70px"></label>
-  <label><input id="showExcluded" type="checkbox"> Show excluded</label>
-  <label><input id="hasValidation" type="checkbox"> Has validation data</label>
+  <div class="ctrl">Sector <select id="sectorFilter"><option value="">All</option></select></div>
+  <div class="ctrl">Min price <input id="minPrice" type="number"></div>
+  <div class="ctrl">Max price <input id="maxPrice" type="number"></div>
+  <div class="ctrl checkbox"><label><input id="showExcluded" type="checkbox"> Show excluded</label></div>
+  <div class="ctrl checkbox"><label><input id="hasValidation" type="checkbox"> Has validation data</label></div>
 </div>
+<div class="table-card">
 <table id="resultsTable">
   <thead>
-    <tr>
+    <tr class="group-row">
+      <th></th><th></th><th></th><th></th>
+      <th class="grp monthly-grp" colspan="5">MONTHLY</th>
+      <th class="grp weekly-grp" colspan="5">WEEKLY</th>
+      <th></th>
+    </tr>
+    <tr class="subhead">
       <th data-key="ticker">Ticker</th>
       <th data-key="sector">Sector</th>
       <th data-key="price">Price</th>
       <th data-key="hv_annualized">HV%</th>
-      <th data-key="monthly_return">Monthly Return%</th>
-      <th data-key="monthly_win">Monthly Win%</th>
-      <th data-key="monthly_assignment">Monthly Assign%</th>
-      <th data-key="monthly_maxdd">Monthly MaxDD%</th>
-      <th data-key="monthly_cycles">Monthly Cycles</th>
-      <th data-key="weekly_return">Weekly Return%</th>
-      <th data-key="weekly_win">Weekly Win%</th>
-      <th data-key="weekly_assignment">Weekly Assign%</th>
-      <th data-key="weekly_maxdd">Weekly MaxDD%</th>
-      <th data-key="weekly_cycles">Weekly Cycles</th>
+      <th data-key="monthly_return">Return%</th>
+      <th data-key="monthly_win">Win%</th>
+      <th data-key="monthly_assignment">Assign%</th>
+      <th data-key="monthly_maxdd">MaxDD%</th>
+      <th data-key="monthly_cycles">Cycles</th>
+      <th data-key="weekly_return">Return%</th>
+      <th data-key="weekly_win">Win%</th>
+      <th data-key="weekly_assignment">Assign%</th>
+      <th data-key="weekly_maxdd">MaxDD%</th>
+      <th data-key="weekly_cycles">Cycles</th>
       <th data-key="validation">Est vs Actual</th>
     </tr>
   </thead>
   <tbody></tbody>
 </table>
+</div>
 
 <script>
 let rawResults = [];
