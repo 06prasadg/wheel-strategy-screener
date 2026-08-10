@@ -193,22 +193,22 @@ function render() {
     if (!r.screen_passed) tr.className = "failed";
     const tickerLabel = r.screen_passed
       ? r.ticker
-      : `${r.ticker} (excluded: ${r.screen_fail_reason || "unknown"})`;
+      : `${r.ticker} <span class="excl-reason">(excluded: ${r.screen_fail_reason || "unknown"})</span>`;
     tr.innerHTML = `
       <td class="ticker">${tickerLabel}</td>
-      <td>${r.sector}</td>
+      <td class="sec">${r.sector}</td>
       <td>${fmt(r.price)}</td>
       <td>${fmt(r.hv_annualized)}</td>
-      <td>${fmt(r.monthly_return)}</td>
-      <td>${fmt(r.monthly_win)}</td>
-      <td>${fmt(r.monthly_assignment)}</td>
-      <td>${fmt(r.monthly_maxdd)}</td>
-      <td>${fmt(r.monthly_cycles)}</td>
-      <td>${fmt(r.weekly_return)}</td>
-      <td>${fmt(r.weekly_win)}</td>
-      <td>${fmt(r.weekly_assignment)}</td>
-      <td>${fmt(r.weekly_maxdd)}</td>
-      <td>${fmt(r.weekly_cycles)}</td>
+      <td class="monthly-col">${fmt(r.monthly_return)}</td>
+      <td class="monthly-col">${fmt(r.monthly_win)}</td>
+      <td class="monthly-col">${fmt(r.monthly_assignment)}</td>
+      <td class="monthly-col">${fmt(r.monthly_maxdd)}</td>
+      <td class="monthly-col">${fmt(r.monthly_cycles)}</td>
+      <td class="weekly-col">${fmt(r.weekly_return)}</td>
+      <td class="weekly-col">${fmt(r.weekly_win)}</td>
+      <td class="weekly-col">${fmt(r.weekly_assignment)}</td>
+      <td class="weekly-col">${fmt(r.weekly_maxdd)}</td>
+      <td class="weekly-col">${fmt(r.weekly_cycles)}</td>
       <td>${fmt(r.validation)}</td>`;
     tbody.appendChild(tr);
   }
