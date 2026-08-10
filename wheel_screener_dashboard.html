@@ -286,6 +286,29 @@ document.querySelectorAll("th[data-key]").forEach(th => {
   document.getElementById(id).addEventListener("input", render);
 });
 
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  document.querySelectorAll("#themeToggle button").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.themeChoice === theme);
+  });
+}
+
+function initTheme() {
+  const saved = localStorage.getItem("wheelScreenerTheme");
+  const theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  applyTheme(theme);
+}
+
+document.querySelectorAll("#themeToggle button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const theme = btn.dataset.themeChoice;
+    localStorage.setItem("wheelScreenerTheme", theme);
+    applyTheme(theme);
+  });
+});
+
+initTheme();
+
 async function checkStaleness() {
   try {
     const res = await fetch("run_log.json");
