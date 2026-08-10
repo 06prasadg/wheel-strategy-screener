@@ -309,17 +309,35 @@ document.querySelectorAll("#themeToggle button").forEach(btn => {
 
 initTheme();
 
+function lastScreenRun(log) {
+  const screenRuns = (log || []).filter(entry => entry.stage === "screen_and_backtest");
+  return screenRuns.length ? screenRuns[screenRuns.length - 1] : null;
+}
+
+function formatMetaLine(results, log) {
+  const passed = results.filter(r => r.screen_passed).length;
+  const total = results.length;
+  let text = `${passed} of ${total} S&P 500 tickers passed screening`;
+  const last = lastScreenRun(log);
+  if (last && last.timestamp) {
+    const d = new Date(last.timestamp);
+    text += ` · last run ${d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}`;
+  }
+  return text;
+}
+
 async function checkStaleness() {
   try {
     const res = await fetch("run_log.json");
     if (!res.ok) return;
     const log = await res.json();
-    if (!log.length) return;
-    const last = log[log.length - 1];
+    document.getElementById("metaLine").textContent = formatMetaLine(rawResults, log);
+    const last = lastScreenRun(log);
+    if (!last) return;
     const ageDays = (Date.now() - new Date(last.timestamp).getTime()) / (1000 * 60 * 60 * 24);
     const banner = document.getElementById("banner");
     if (ageDays > 10) {
-      banner.textContent = `Warning: last run was ${ageDays.toFixed(1)} days ago (${last.timestamp}).`;
+      banner.textContent = `Warning: last screening run was ${ageDays.toFixed(1)} days ago (${last.timestamp}).`;
       banner.classList.add("stale");
     }
   } catch (e) {
