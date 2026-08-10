@@ -63,13 +63,13 @@ class SimulationResult:
     def cycles_completed(self):
         return len(self.legs)
 
-    @property
-    def max_drawdown_pct(self):
-        if not self.account_value_history:
+    def max_drawdown_pct(self, avg_collateral):
+        if not self.account_value_history or not avg_collateral:
             return 0.0
-        peak = self.account_value_history[0][1]
+        peak = avg_collateral
         max_dd = 0.0
-        for _, value in self.account_value_history:
+        for _, cumulative_pnl in self.account_value_history:
+            value = avg_collateral + cumulative_pnl
             peak = max(peak, value)
             if peak > 0:
                 max_dd = min(max_dd, (value - peak) / peak * 100)

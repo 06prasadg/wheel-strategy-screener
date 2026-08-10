@@ -6,6 +6,7 @@ network hiccup on one name doesn't abort the whole run (see spec: Error Handling
 """
 import csv
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from data_fetch import fetch_price_history
@@ -32,7 +33,13 @@ def run(tickers_with_sector, results_path=RESULTS_PATH, run_log_path=RUN_LOG_PAT
     for ticker, sector in tickers_with_sector:
         history = fetch_price_history(ticker)
         if history is None:
-            results[ticker] = {"ticker": ticker, "sector": sector, "screen_passed": False, "error": "fetch_failed"}
+            results[ticker] = {
+                "ticker": ticker,
+                "sector": sector,
+                "screen_passed": False,
+                "error": "fetch_failed",
+                "last_updated": datetime.now(timezone.utc).isoformat(),
+            }
             errors.append(ticker)
             continue
 
@@ -42,6 +49,7 @@ def run(tickers_with_sector, results_path=RESULTS_PATH, run_log_path=RUN_LOG_PAT
             "sector": sector,
             "screen_passed": passed,
             **metrics,
+            "last_updated": datetime.now(timezone.utc).isoformat(),
         }
         if not passed:
             entry["screen_fail_reason"] = reason
@@ -61,7 +69,7 @@ def run(tickers_with_sector, results_path=RESULTS_PATH, run_log_path=RUN_LOG_PAT
                 "annualized_return_pct": sim.annualized_return_pct(years_elapsed, avg_collateral),
                 "win_rate_pct": sim.win_rate_pct,
                 "assignment_rate_pct": sim.assignment_rate_pct,
-                "max_drawdown_pct": sim.max_drawdown_pct,
+                "max_drawdown_pct": sim.max_drawdown_pct(avg_collateral),
                 "cycles_completed": sim.cycles_completed,
             }
 

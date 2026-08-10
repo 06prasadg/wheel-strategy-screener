@@ -85,3 +85,28 @@ def test_annualized_return_none_without_legs():
 def test_win_rate_none_without_put_legs():
     result = simulate_wheel(_dates(5), [100.0] * 5, dte_days=30, delta_range=(0.20, 0.30))
     assert result.win_rate_pct is None
+
+
+def test_max_drawdown_pct_never_below_negative_100():
+    n = 400
+    dates = _dates(n)
+    warmup_noise = [math.sin(i * 1.3) for i in range(30)]
+    closes = [100.0]
+    for i in range(25):
+        closes.append(closes[-1] * (1 + 0.006 * warmup_noise[i]))
+    for i in range(8):
+        closes.append(closes[-1] * (0.65 ** (1 / 8)))
+    for i in range(35):
+        closes.append(closes[-1] * 1.025)
+    closes += [closes[-1]] * (n - len(closes))
+
+    result = simulate_wheel(dates, closes, dte_days=30, delta_range=(0.20, 0.30))
+    avg_collateral = sum(leg.strike for leg in result.put_legs) / len(result.put_legs) * 100
+    dd = result.max_drawdown_pct(avg_collateral)
+    assert dd >= -100.0, f"drawdown {dd} is impossible (below -100%)"
+
+
+def test_max_drawdown_pct_zero_without_collateral():
+    result = simulate_wheel(_dates(5), [100.0] * 5, dte_days=30, delta_range=(0.20, 0.30))
+    assert result.max_drawdown_pct(avg_collateral=None) == 0.0
+    assert result.max_drawdown_pct(avg_collateral=0) == 0.0

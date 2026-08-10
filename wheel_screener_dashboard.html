@@ -17,7 +17,6 @@
   th.sorted::after { content: " \25BC"; }
   th.sorted-asc::after { content: " \25B2"; }
   tr.failed { opacity: 0.5; }
-  tr.failed td.ticker::after { content: " (excluded)"; font-size: 10px; color: #f85149; }
 </style>
 </head>
 <body>
@@ -28,6 +27,7 @@
   <label>Min price: <input id="minPrice" type="number" style="width:70px"></label>
   <label>Max price: <input id="maxPrice" type="number" style="width:70px"></label>
   <label><input id="showExcluded" type="checkbox"> Show excluded</label>
+  <label><input id="hasValidation" type="checkbox"> Has validation data</label>
 </div>
 <table id="resultsTable">
   <thead>
@@ -38,10 +38,14 @@
       <th data-key="hv_annualized">HV%</th>
       <th data-key="monthly_return">Monthly Return%</th>
       <th data-key="monthly_win">Monthly Win%</th>
+      <th data-key="monthly_assignment">Monthly Assign%</th>
       <th data-key="monthly_maxdd">Monthly MaxDD%</th>
+      <th data-key="monthly_cycles">Monthly Cycles</th>
       <th data-key="weekly_return">Weekly Return%</th>
       <th data-key="weekly_win">Weekly Win%</th>
+      <th data-key="weekly_assignment">Weekly Assign%</th>
       <th data-key="weekly_maxdd">Weekly MaxDD%</th>
+      <th data-key="weekly_cycles">Weekly Cycles</th>
       <th data-key="validation">Est vs Actual</th>
     </tr>
   </thead>
@@ -63,12 +67,17 @@ function flatten(entry) {
     hv_annualized: entry.hv_annualized != null ? entry.hv_annualized * 100 : null,
     monthly_return: monthly.annualized_return_pct,
     monthly_win: monthly.win_rate_pct,
+    monthly_assignment: monthly.assignment_rate_pct,
     monthly_maxdd: monthly.max_drawdown_pct,
+    monthly_cycles: monthly.cycles_completed,
     weekly_return: weekly.annualized_return_pct,
     weekly_win: weekly.win_rate_pct,
+    weekly_assignment: weekly.assignment_rate_pct,
     weekly_maxdd: weekly.max_drawdown_pct,
+    weekly_cycles: weekly.cycles_completed,
     validation: entry.validation ? entry.validation.actual_premium : null,
     screen_passed: entry.screen_passed,
+    screen_fail_reason: entry.screen_fail_reason || entry.error || null,
   };
 }
 
@@ -84,17 +93,24 @@ function render() {
   for (const r of rows) {
     const tr = document.createElement("tr");
     if (!r.screen_passed) tr.className = "failed";
+    const tickerLabel = r.screen_passed
+      ? r.ticker
+      : `${r.ticker} (excluded: ${r.screen_fail_reason || "unknown"})`;
     tr.innerHTML = `
-      <td class="ticker">${r.ticker}</td>
+      <td class="ticker">${tickerLabel}</td>
       <td>${r.sector}</td>
       <td>${fmt(r.price)}</td>
       <td>${fmt(r.hv_annualized)}</td>
       <td>${fmt(r.monthly_return)}</td>
       <td>${fmt(r.monthly_win)}</td>
+      <td>${fmt(r.monthly_assignment)}</td>
       <td>${fmt(r.monthly_maxdd)}</td>
+      <td>${fmt(r.monthly_cycles)}</td>
       <td>${fmt(r.weekly_return)}</td>
       <td>${fmt(r.weekly_win)}</td>
+      <td>${fmt(r.weekly_assignment)}</td>
       <td>${fmt(r.weekly_maxdd)}</td>
+      <td>${fmt(r.weekly_cycles)}</td>
       <td>${fmt(r.validation)}</td>`;
     tbody.appendChild(tr);
   }
@@ -105,9 +121,11 @@ function flattenAndFilter() {
   const minPrice = parseFloat(document.getElementById("minPrice").value) || -Infinity;
   const maxPrice = parseFloat(document.getElementById("maxPrice").value) || Infinity;
   const showExcluded = document.getElementById("showExcluded").checked;
+  const hasValidation = document.getElementById("hasValidation").checked;
 
   let rows = rawResults.map(flatten).filter(r => {
     if (!showExcluded && !r.screen_passed) return false;
+    if (hasValidation && !r.validation) return false;
     if (sector && r.sector !== sector) return false;
     if (r.price != null && (r.price < minPrice || r.price > maxPrice)) return false;
     return true;
@@ -152,7 +170,7 @@ document.querySelectorAll("th[data-key]").forEach(th => {
   });
 });
 
-["sectorFilter", "minPrice", "maxPrice", "showExcluded"].forEach(id => {
+["sectorFilter", "minPrice", "maxPrice", "showExcluded", "hasValidation"].forEach(id => {
   document.getElementById(id).addEventListener("input", render);
 });
 

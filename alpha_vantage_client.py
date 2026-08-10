@@ -51,6 +51,9 @@ class AlphaVantageClient:
             "apikey": self.api_key,
         }
         response = requests.get(API_BASE, params=params, timeout=30)
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except requests.HTTPError:
+            raise RuntimeError(f"Alpha Vantage HTTP {response.status_code} for {symbol}") from None
         self._record_usage()
         return response.json()

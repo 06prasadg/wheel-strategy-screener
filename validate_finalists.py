@@ -37,6 +37,12 @@ def pick_finalists(results, top_n=DEFAULT_TOP_N):
     return [entry["ticker"] for entry in candidates[:top_n]]
 
 
+def _last_weekday_before(target_date):
+    while target_date.weekday() >= 5:  # 5=Saturday, 6=Sunday
+        target_date -= timedelta(days=1)
+    return target_date
+
+
 def _closest_put_contract(chain_data, target_delta_mag):
     best = None
     best_score = None
@@ -54,7 +60,7 @@ def _closest_put_contract(chain_data, target_delta_mag):
     return best
 
 
-def run(results_path=RESULTS_PATH, api_key=None, usage_log_path=USAGE_LOG_PATH, top_n=DEFAULT_TOP_N):
+def run(results_path=RESULTS_PATH, api_key=None, usage_log_path=USAGE_LOG_PATH, top_n=DEFAULT_TOP_N, run_log_path=RUN_LOG_PATH):
     api_key = api_key or os.environ.get("ALPHA_VANTAGE_API_KEY")
     if not api_key:
         raise RuntimeError("ALPHA_VANTAGE_API_KEY is not set (see Task 9 manual prerequisite)")
@@ -68,8 +74,8 @@ def run(results_path=RESULTS_PATH, api_key=None, usage_log_path=USAGE_LOG_PATH, 
         entry = results[ticker]
         target_delta_mag = statistics.mean(PROFILES["monthly"]["delta_range"])
         try:
-            chain = client.fetch_historical_options(ticker, date.today() - timedelta(days=180))
-        except RateLimitExceeded:
+            chain = client.fetch_historical_options(ticker, _last_weekday_before(date.today() - timedelta(days=180)))
+        except (RateLimitExceeded, RuntimeError):
             skipped.append(ticker)
             continue
 
@@ -89,7 +95,7 @@ def run(results_path=RESULTS_PATH, api_key=None, usage_log_path=USAGE_LOG_PATH, 
 
     save_results(results_path, results)
     append_run_log(
-        RUN_LOG_PATH,
+        run_log_path,
         {"stage": "validate_finalists", "validated": validated, "skipped_rate_limited": skipped},
     )
     print(f"Validated {len(validated)} finalists, skipped {len(skipped)} (rate limit or missing data).", file=sys.stderr)

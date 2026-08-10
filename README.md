@@ -9,7 +9,14 @@ the full design.
 
     python3 -m venv venv
     ./venv/bin/pip install -r requirements.txt
-    export ALPHA_VANTAGE_API_KEY="your-key-here"   # free key from alphavantage.co, add to ~/.bashrc
+    export ALPHA_VANTAGE_API_KEY="your-key-here"   # free key from alphavantage.co, add to ~/.profile
+
+Note: add the export line to `~/.profile`, not `~/.bashrc`. `run_validate.bat`
+invokes `wsl.exe -e bash -lc "..."`, a non-interactive login shell — the
+standard Ubuntu `~/.bashrc` has an interactive-shell guard at the top that
+returns early in that mode, so it is never sourced there and the scheduled
+Stage 3 task would fail every week with "ALPHA_VANTAGE_API_KEY is not set".
+`~/.profile` is sourced by login shells regardless of interactivity.
 
 ## Manual run
 
@@ -36,6 +43,18 @@ reference the final project path, which only exists there). Run the two
 `schtasks /create` commands from Task 11 of the implementation plan
 (`docs/superpowers/plans/2026-08-09-wheel-screener-implementation.md`) at that
 point.
+
+## Methodology note: covered-call strikes and cost basis
+
+Covered calls are sold at a target delta off the *current* price at the time
+of sale, not relative to the cost basis from the put assignment that produced
+the shares (this matches the design spec's Stage 2 description literally, and
+is a deliberate simplification rather than a bug). This means that after a
+crash followed by only a partial recovery, the backtest can sell — and have
+exercised — a covered call struck below the original assignment price,
+realizing a capital loss on those shares even though the strategy overall
+collected premium. Keep this in mind when interpreting `capital_gain` and
+`annualized_return_pct` for any stock that got assigned during a drawdown.
 
 ## Refreshing the ticker universe
 
