@@ -184,6 +184,20 @@ function fmt(v) {
   return typeof v === "number" ? v.toFixed(2) : v;
 }
 
+function pillClass(value) {
+  if (value === null || value === undefined) return null;
+  if (value >= 25) return "pill-pos-hi";
+  if (value >= 0) return "pill-pos-lo";
+  if (value > -25) return "pill-neg-lo";
+  return "pill-neg-hi";
+}
+
+function pillOrPlain(value) {
+  const cls = pillClass(value);
+  if (!cls) return fmt(value);
+  return `<span class="pill ${cls}">${fmt(value)}</span>`;
+}
+
 function render() {
   const rows = flattenAndFilter();
   const tbody = document.querySelector("#resultsTable tbody");
@@ -199,12 +213,12 @@ function render() {
       <td class="sec">${r.sector}</td>
       <td>${fmt(r.price)}</td>
       <td>${fmt(r.hv_annualized)}</td>
-      <td class="monthly-col">${fmt(r.monthly_return)}</td>
+      <td class="monthly-col">${pillOrPlain(r.monthly_return)}</td>
       <td class="monthly-col">${fmt(r.monthly_win)}</td>
       <td class="monthly-col">${fmt(r.monthly_assignment)}</td>
       <td class="monthly-col">${fmt(r.monthly_maxdd)}</td>
       <td class="monthly-col">${fmt(r.monthly_cycles)}</td>
-      <td class="weekly-col">${fmt(r.weekly_return)}</td>
+      <td class="weekly-col">${pillOrPlain(r.weekly_return)}</td>
       <td class="weekly-col">${fmt(r.weekly_win)}</td>
       <td class="weekly-col">${fmt(r.weekly_assignment)}</td>
       <td class="weekly-col">${fmt(r.weekly_maxdd)}</td>
