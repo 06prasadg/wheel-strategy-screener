@@ -696,6 +696,7 @@ git commit -m "feat: Stage 1 price-behavior screening filters"
 Create `tests/test_wheel_simulator.py`:
 
 ```python
+import math
 from datetime import date, timedelta
 
 from wheel_simulator import simulate_wheel
@@ -721,10 +722,19 @@ def test_always_up_market_never_gets_assigned():
 def test_crash_then_recovery_gets_assigned_then_called_away():
     n = 400
     dates = _dates(n)
-    closes = [100.0] * 25          # enough history to seed HV window
-    closes += [100.0 - i * 3 for i in range(10)]   # sharp crash to ~70
-    closes += [70.0] * 5
-    closes += [70.0 + i * 2 for i in range(180)]   # steady strong recovery/rally
+    # Mild deterministic (sin-based) noise during warmup so the trailing-HV
+    # window is never exactly zero (a truly flat series never sells anything -
+    # simulate_wheel skips days where volatility can't be computed), then a
+    # sharp ~35% crash, then a strong sustained rally. Verified numerically
+    # against the actual simulate_wheel() implementation, not hand-derived.
+    warmup_noise = [math.sin(i * 1.3) for i in range(30)]
+    closes = [100.0]
+    for i in range(25):
+        closes.append(closes[-1] * (1 + 0.006 * warmup_noise[i]))
+    for i in range(8):
+        closes.append(closes[-1] * (0.65 ** (1 / 8)))  # ~35% drop over 8 days
+    for i in range(35):
+        closes.append(closes[-1] * 1.025)  # strong recovery rally
     closes += [closes[-1]] * (n - len(closes))
 
     result = simulate_wheel(dates, closes, dte_days=30, delta_range=(0.20, 0.30))
@@ -739,9 +749,21 @@ def test_crash_then_recovery_gets_assigned_then_called_away():
 def test_crash_and_stay_down_holds_shares_without_call_away():
     n = 200
     dates = _dates(n)
-    closes = [100.0] * 25
-    closes += [100.0 - i * 3 for i in range(10)]   # crash to ~70
-    closes += [70.0] * (n - len(closes))            # flat and low for the rest
+    # Same warmup + crash as the recovery test, but the post-crash period uses
+    # small oscillating noise (not a flat line, and not a rally) so the
+    # simulator can still compute volatility and keeps selling covered calls,
+    # while price never climbs enough to get them exercised. Verified
+    # numerically against the actual simulate_wheel() implementation.
+    warmup_noise = [math.sin(i * 1.3) for i in range(30)]
+    closes = [100.0]
+    for i in range(25):
+        closes.append(closes[-1] * (1 + 0.006 * warmup_noise[i]))
+    for i in range(8):
+        closes.append(closes[-1] * (0.65 ** (1 / 8)))  # ~35% drop over 8 days
+    post_noise = [math.sin(i * 0.9) for i in range(n)]
+    for i in range(n - len(closes)):
+        closes.append(closes[-1] * (1 + 0.006 * post_noise[i]))
+    closes = closes[:n]
 
     result = simulate_wheel(dates, closes, dte_days=30, delta_range=(0.20, 0.30))
 
@@ -749,7 +771,7 @@ def test_crash_and_stay_down_holds_shares_without_call_away():
     call_legs = [leg for leg in result.legs if leg.kind == "call"]
     assert any(leg.assigned for leg in put_legs)
     assert len(call_legs) > 0
-    assert all(not leg.assigned for leg in call_legs), "flat/low price should never get shares called away"
+    assert all(not leg.assigned for leg in call_legs), "flat/low price with mild noise should never get shares called away"
 
 
 def test_annualized_return_none_without_legs():
@@ -945,11 +967,11 @@ def simulate_wheel(dates, closes, dte_days, delta_range, risk_free_rate=RISK_FRE
 ./venv/bin/pytest tests/test_wheel_simulator.py -v
 ```
 
-Expected: all 5 tests PASS. If `test_crash_then_recovery_gets_assigned_then_called_away`
-is flaky about exact timing, the synthetic price path may need a slightly sharper
-crash or longer rally — adjust the constants in the test (e.g. crash depth, rally
-length), not the simulator logic, since the assertions describe the actual expected
-behavior of the state machine.
+Expected: all 5 tests PASS. These price paths were verified numerically against
+this exact `simulate_wheel()` implementation before being written into this plan
+(not hand-derived), so all 5 should pass deterministically on the first run — if
+they don't, suspect a transcription error against this brief before suspecting
+the fixtures.
 
 - [ ] **Step 5: Commit**
 
