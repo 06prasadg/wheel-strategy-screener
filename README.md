@@ -1,9 +1,12 @@
 # Wheel Strategy Screener & Backtester
 
-Ranks S&P 500 stocks for the wheel strategy (CSP -> assignment -> covered call
--> repeat) using a price-behavior screen plus a full historical wheel-cycle
-backtest. See `docs/superpowers/specs/2026-08-09-wheel-screener-design.md` for
-the full design.
+A free, local screener and backtester that ranks S&P 500 stocks for the
+options wheel strategy (cash-secured put -> assignment -> covered call ->
+repeat). Combines a price-behavior screen with a full historical wheel-cycle
+simulation (Black-Scholes-estimated premiums) and a lightweight HTML dashboard
+to browse the results. See
+`docs/superpowers/specs/2026-08-09-wheel-screener-design.md` for the full
+design.
 
 ## One-time setup
 
@@ -37,12 +40,10 @@ weekly on Sundays. Manage them with `schtasks /query`, `/run`, `/delete` — see
 Task 11 of the implementation plan for the exact registration commands and
 their `.bat` wrappers (`run_weekly.bat`, `run_validate.bat`).
 
-Note: registering the scheduled tasks is a manual one-time setup step,
-completed after this code is merged into the main branch (the `.bat` wrappers
-reference the final project path, which only exists there). Run the two
-`schtasks /create` commands from Task 11 of the implementation plan
-(`docs/superpowers/plans/2026-08-09-wheel-screener-implementation.md`) at that
-point.
+If you're setting this up fresh (e.g. after cloning this repo), register the
+scheduled tasks with the two `schtasks /create` commands from Task 11 of the
+implementation plan (`docs/superpowers/plans/2026-08-09-wheel-screener-implementation.md`),
+substituting your own local path for the `.bat` wrappers' `C:\...` path.
 
 ## Methodology note: covered-call strikes and cost basis
 
